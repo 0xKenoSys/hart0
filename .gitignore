@@ -1,0 +1,14 @@
+# Build output
+build/
+*.o
+*.elf
+*.bin
+*.uf2
+*.map
+*.lst
+
+# Third-party PDFs and datasheets, kept locally only
+refs/
+
+# macOS
+.DS_Store
