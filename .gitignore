@@ -12,3 +12,4 @@ refs/
 
 # macOS
 .DS_Store
+docs/*.pdf
