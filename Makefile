@@ -4,12 +4,13 @@ OBJDUMP	:= riscv64-elf-objdump
 CFLAGS	:= -g -march=rv32imac -mabi=ilp32 -ffreestanding -nostdlib -Iinclude
 LDFLAGS	:= -T link.ld
 SRCS	:= boot/image_def.S boot/start.S kernel/main.c
+HEADERS := $(wildcard include/*.h)
 
 .PHONY: all dump clean ocd
 
 all: hart0.elf
 
-hart0.elf: $(SRCS) link.ld
+hart0.elf: $(SRCS) $(HEADERS) link.ld
 		$(CC) $(CFLAGS) $(LDFLAGS) $(SRCS) -o $@
 
 dump: hart0.elf

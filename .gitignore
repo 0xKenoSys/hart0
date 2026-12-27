@@ -13,3 +13,6 @@ refs/
 # macOS
 .DS_Store
 docs/*.pdf
+
+*elf
+refs/pico-sdk/

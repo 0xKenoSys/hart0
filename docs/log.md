@@ -7,6 +7,30 @@
 - **排障**：踩到的坑与修复方式（没踩坑就删掉这行）
 -->
 
+## 2026-12-27 — Stage 1.1: 12MHz XOSC 外部晶振起振与 GDB 实测
+
+### 完成事项
+- **参考库与构建配置**：浅克隆官方 `pico-sdk` 至本地 `refs/pico-sdk`（已加入 `.gitignore`）作为寄存器与初始化流程对照库；在 `Makefile` 中补充 `HEADERS := $(wildcard include/*.h)` 头文件依赖。
+- **硬件原理核对**：查阅《Hardware design with RP2350》第 4 章晶振电路（`ABM8-272-T3` 12MHz 晶体，两颗 `15 pF` 负载电容串联得 `7.5 pF` 叠加约 `3 pF` PCB 寄生电容凑足 `10.5 pF`；`3.3V` `IOVDD` 下串联 `1 kΩ` 限流电阻 `R2` 防止晶体过驱损坏）。
+- **XOSC 裸机初始化**：
+  - 在 `include/rp2350.h` 新增 `XOSC` 模块定义（`XOSC_BASE = 0x40048000u`、`CTRL` / `STATUS` / `STARTUP` 寄存器及位掩码）。
+  - 在 `kernel/main.c` 实现 `xosc_init()`：配置 1–15MHz 频率档位（`0xaa0`）-> 设定约 1ms 预热延时（`STARTUP = 47`，即 `47 * 256 = 12032` 周期）-> 写入使能密码（`0xfab << 12`）-> 轮询等待 `XOSC_STATUS.STABLE`（Bit 31）置位。
+- **新增文档**：沉淀裸机 GDB 排障流程至 `docs/debug-card.md`。
+
+### 踩坑与排障记录
+1. **基地址串门导致死循环**：首次烧录后绿灯不闪，GDB `frame` 定位停在 `xosc_init()` 的 `while` 等待循环；执行 `x/4wx 0x40048004` 发现 `XOSC_STARTUP` 仍为复位默认值 `0x000000c3`，查出 `rp2350.h` 复制宏定义时误将 `XOSC_BASE` 写成 `SIO_BASE`。修正基地址后正常起振。
+2. **Makefile 缩进问题**：修复规则命令行误用空格代替 `Tab` 导致的 `Nothing to be done for 'all'`。
+
+### 硬件验证证据
+- 烧录运行后板载 GPIO25 LED 恢复正常闪烁（证明顺利通过 `XOSC_STATUS_STABLE` 轮询）。
+- GDB 停机读取 `x/wx 0x40048004`，返回 `0x81001000`：
+  - Bit 31 (`STABLE`) = `1`（晶振波形稳定）
+  - Bit 12 (`ENABLED`) = `1`（晶振已启用）
+  - Bit 24 (`BADWRITE`) = `1`（首步单独写入 `0xaa0` 时高 12 位使能密码段为 `0x000` 触发记录，属预期硬件行为）
+
+### 下一步计划
+- Stage 1.2：配置 `CLOCKS` 模块，将系统参考时钟（`clk_ref` / `clk_sys`）及外设时钟（`clk_peri`）切换至稳定的 `XOSC` 时钟源，为 `UART0` 波特率分频做准备。
+
 ## 2026-12-26 — 硬件寄存器头文件抽离与 OpenOCD 调试目标封装
 - 变更：
   - 新增 `include/rp2350.h`：抽离 `REG32`、`RESETS`、`IO_BANK0`、`PADS_BANK0`、`SIO` 基地址与单比特原子掩码，将引脚控制封装为参数宏 `IO_BANK0_GPIO_CTRL(n)` 与 `PADS_BANK0_GPIO(n)`。

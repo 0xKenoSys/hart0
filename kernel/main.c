@@ -3,7 +3,22 @@
 #define LED_PIN                 25u
 #define LED_PIN_MASK            (1u << LED_PIN)
 
+static void xosc_init(void) {
+    XOSC_CTRL = XOSC_CTRL_FREQ_1_15MHZ;
+
+    // Set xosc startup delay
+    XOSC_STARTUP = XOSC_STARTUP_DELAY;
+
+    // Set the enable bit now that we have set freq range and startup delay
+    XOSC_CTRL |= XOSC_CTRL_ENABLE;
+
+    // Wait for XOSC to be stable
+    while(!(XOSC_STATUS & XOSC_STATUS_STABLE)) {
+    }
+}
+
 void kmain(void) {
+    xosc_init();
     /*第一步：松开IO_BANK0(Bit 6)和PADS_BANK0(Bit 9)的复位锁，并等硬件就绪*/
     uint32_t rst_mask = RESETS_IO_BANK0 | RESETS_PADS_BANK0;
     RESETS_RESET &= ~rst_mask;
